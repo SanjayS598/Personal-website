@@ -132,6 +132,7 @@ export function mountParticleType(scene, invalidate, journey) {
   if (!mask) return null
 
   const headings = [...document.querySelectorAll('[data-particle-heading]')]
+  const shell = headings[0]?.closest('.site-shell')
   const viewport = new Vector2(window.innerWidth, window.innerHeight)
   const sequence = { ready: 0 }
   const titles = []
@@ -219,6 +220,11 @@ export function mountParticleType(scene, invalidate, journey) {
     draw(seconds) {
       if (paused) return
       const current = journey.current
+      // The pinned layout layers every heading in the same viewport. Only the camera can choose which layers to draw.
+      if (shell?.hasAttribute('data-pinned') && !current.enabled) {
+        for (const { points } of titles) points.visible = false
+        return titles.some(({ heading }) => heading.id === 'page-title')
+      }
       const damping = 1 - Math.exp(-15 * Math.max(0, seconds - previousTime))
       previousTime = seconds
       if (current.enabled !== wasPinned) {
@@ -238,7 +244,9 @@ export function mountParticleType(scene, invalidate, journey) {
         const stage = current.enabled ? current.stages[title.sceneId] : null
         if (stage) {
           uniforms.amount.value += (Math.min(stage.form, initial) - uniforms.amount.value) * damping
-          uniforms.audience.value += (stage.strength - uniforms.audience.value) * damping
+          uniforms.audience.value = stage.strength > 0
+            ? uniforms.audience.value + (stage.strength - uniforms.audience.value) * damping
+            : 0
           uniforms.depth.value += (stage.depth - uniforms.depth.value) * damping
           uniforms.defocus.value += (Math.max(stage.defocus, openingBlur) - uniforms.defocus.value) * damping
           points.visible = uniforms.audience.value > .005

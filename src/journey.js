@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value))
 
@@ -34,7 +34,7 @@ export function useJourney(page, pinned, sceneIds) {
   const state = useRef({ enabled: false, stages: {}, camera: 0 })
   const resumeAt = useRef(null)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (page !== 'home') return
     const scenes = sceneIds.map((id) => document.getElementById(id))
     const panels = scenes.map((scene) => scene.querySelector('.scene-frame'))
