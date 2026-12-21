@@ -198,6 +198,9 @@ export function mountParticleType(scene, invalidate, journey) {
   window.addEventListener('scroll', markLayout, { passive: true })
 
   return {
+    get openingComplete() {
+      return openingStarted && sequence.ready >= 1
+    },
     startOpening() {
       if (openingStarted) return
       openingStarted = true

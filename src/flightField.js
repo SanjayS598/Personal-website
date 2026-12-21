@@ -2,7 +2,7 @@ import { OrthographicCamera, Scene, Vector2, WebGLRenderer } from 'three'
 import { createAmbientField } from './ambientField.js'
 import { mountParticleType } from './particleType.js'
 
-export function mountFlightField(host, { onReady, journey }) {
+export function mountFlightField(host, { onReady, onOpeningComplete, journey }) {
   const canvas = document.createElement('canvas')
   const context = canvas.getContext('webgl2', { alpha: true, antialias: false, powerPreference: 'low-power' })
   if (!context) return null
@@ -14,6 +14,7 @@ export function mountFlightField(host, { onReady, journey }) {
   let frame = 0
   let lost = false
   let ready = false
+  let openingReported = false
   let previous = 0
   let elapsed = 0
   let travel = 0
@@ -47,11 +48,16 @@ export function mountFlightField(host, { onReady, journey }) {
     if (journey.current.enabled) travel = journey.current.camera
     atmosphere.draw(elapsed, travel, pointer)
     const titleReady = typography.draw(elapsed)
+    const openingComplete = typography.openingComplete
     renderer.render(scene, camera)
     if (!ready && titleReady) {
       ready = true
       typography.startOpening()
       onReady(true)
+    }
+    if (!openingReported && openingComplete) {
+      openingReported = true
+      onOpeningComplete()
     }
     request()
   }

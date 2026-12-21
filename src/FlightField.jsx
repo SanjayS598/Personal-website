@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 
-export default function FlightField({ reduced, onStatus, journey }) {
+export default function FlightField({ reduced, onStatus, onOpeningChange, journey }) {
   const host = useRef(null)
 
   useEffect(() => {
@@ -10,6 +10,7 @@ export default function FlightField({ reduced, onStatus, journey }) {
     }
 
     onStatus('loading')
+    onOpeningChange(false)
     const target = host.current
     let cancelled = false
     let renderer
@@ -35,6 +36,9 @@ export default function FlightField({ reduced, onStatus, journey }) {
           window.clearTimeout(deadline)
           if (!cancelled) onStatus(ready ? 'ready' : 'fallback')
         },
+        onOpeningComplete() {
+          if (!cancelled) onOpeningChange(true)
+        },
       })
       if (!renderer) fallback()
     }).catch(() => {
@@ -42,7 +46,7 @@ export default function FlightField({ reduced, onStatus, journey }) {
     })
 
     return stop
-  }, [journey, onStatus, reduced])
+  }, [journey, onOpeningChange, onStatus, reduced])
 
   return <div className="flight-field" aria-hidden="true"><div className="field-canvas" ref={host} /></div>
 }

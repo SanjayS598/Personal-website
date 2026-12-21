@@ -90,21 +90,21 @@ function AboutPreview({ active }) {
   )
 }
 
-function HeroRoles() {
+function HeroRoles({ ready }) {
   const [index, setIndex] = useState(0)
   const { roles } = profile
 
   return (
     <p className="hero-roles">
       <span className="sr-only">{roles.join(', ')}.</span>
-      <span className="hero-role" aria-hidden="true" onAnimationIteration={() => setIndex((current) => (current + 1) % roles.length)}>
+      <span className="hero-role" data-ready={ready || undefined} aria-hidden="true" onAnimationIteration={() => setIndex((current) => (current + 1) % roles.length)}>
         {roles[index]}
       </span>
     </p>
   )
 }
 
-function Home({ active }) {
+function Home({ active, rolesReady }) {
   return (
     <div className="journey">
       <section id="home" className="hero scene" aria-labelledby="page-title">
@@ -112,7 +112,7 @@ function Home({ active }) {
           <div className="intro scene-copy">
             <ParticleHeading as="h1" id="page-title">{profile.name}</ParticleHeading>
             <div className="scene-text">
-              <HeroRoles />
+              <HeroRoles ready={rolesReady} />
             </div>
           </div>
           <div className="hero-actions">
@@ -227,6 +227,7 @@ export default function App() {
   const reduced = useReducedMotion()
   const tall = useTallViewport()
   const [fieldStatus, setFieldStatus] = useState('loading')
+  const [openingComplete, setOpeningComplete] = useState(false)
   const loading = fieldStatus === 'loading' && !reduced
   const pinned = page === 'home' && tall && fieldStatus === 'ready' && !reduced
   const { active, state } = useJourney(page, pinned, sceneIds)
@@ -234,12 +235,12 @@ export default function App() {
 
   return (
     <div className="site-shell" id="top" data-pinned={pinned || undefined} data-particles-loading={loading || undefined}>
-      <FlightField reduced={reduced} journey={state} onStatus={setFieldStatus} />
+      <FlightField reduced={reduced} journey={state} onStatus={setFieldStatus} onOpeningChange={setOpeningComplete} />
       <LightCursor enabled={!reduced} />
       <a className="skip-link" href="#main">Skip to content</a>
       <Header active={active} page={page} />
       <main id="main" tabIndex="-1">
-        {page === 'home' ? <Home active={active} /> : <DetailPage page={page} />}
+        {page === 'home' ? <Home active={active} rolesReady={reduced || fieldStatus === 'fallback' || openingComplete} /> : <DetailPage page={page} />}
       </main>
       <Footer />
       <SocialLinks />
