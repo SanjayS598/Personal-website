@@ -13,6 +13,7 @@ export function mountFlightField(host, { onReady, journey }) {
   const camera = new OrthographicCamera()
   let frame = 0
   let lost = false
+  let ready = false
   let previous = 0
   let elapsed = 0
   let travel = 0
@@ -45,8 +46,13 @@ export function mountFlightField(host, { onReady, journey }) {
     previous = time
     if (journey.current.enabled) travel = journey.current.camera
     atmosphere.draw(elapsed, travel, pointer)
-    typography.draw(elapsed)
+    const titleReady = typography.draw(elapsed)
     renderer.render(scene, camera)
+    if (!ready && titleReady) {
+      ready = true
+      typography.startOpening()
+      onReady(true)
+    }
     request()
   }
 
@@ -64,6 +70,7 @@ export function mountFlightField(host, { onReady, journey }) {
   function onLost(event) {
     event.preventDefault()
     lost = true
+    ready = false
     previous = 0
     typography.pause(true)
     onReady(false)
@@ -72,7 +79,6 @@ export function mountFlightField(host, { onReady, journey }) {
   function onRestored() {
     lost = false
     typography.pause(false)
-    onReady(true)
     request()
   }
 

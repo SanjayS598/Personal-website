@@ -141,6 +141,7 @@ export function mountParticleType(scene, invalidate, journey) {
   let pixelRatio = 1
   let wasPinned = false
   let previousTime = 0
+  let openingStarted = false
   let intro
 
   function makeTitles() {
@@ -193,15 +194,19 @@ export function mountParticleType(scene, invalidate, journey) {
     if (disposed) return
     makeTitles()
     headings.forEach((heading) => observer.observe(heading))
-    if (window.scrollY < 8 && !paused) {
-      intro = animate(sequence, { ready: [0, 1], duration: 1460, ease: 'out(3)' })
-    } else {
-      sequence.ready = 1
-    }
   })
   window.addEventListener('scroll', markLayout, { passive: true })
 
   return {
+    startOpening() {
+      if (openingStarted) return
+      openingStarted = true
+      if (window.scrollY < 8) {
+        intro = animate(sequence, { ready: [0, 1], duration: 2800, ease: 'inOut(2)' })
+      } else {
+        sequence.ready = 1
+      }
+    },
     resize(width, height, ratio) {
       viewport.set(width, height)
       pixelRatio = ratio
@@ -250,6 +255,7 @@ export function mountParticleType(scene, invalidate, journey) {
         uniforms.seconds.value = seconds
       }
       needsLayout = false
+      return titles.some(({ heading }) => heading.id === 'page-title')
     },
     pause(value) {
       paused = value

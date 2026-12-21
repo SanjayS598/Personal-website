@@ -112,7 +112,9 @@ button, a { touch-action: manipulation; -webkit-tap-highlight-color: #b3c7e626; 
 }
 .hero-role { display: inline-block; }
 @media (prefers-reduced-motion: no-preference) {
+  .site-shell[data-particles-loading] .particle-heading { opacity: 0; }
   .hero-role { animation: role-fade 3.6s ease-in-out infinite; }
+  .site-shell[data-particles-loading] .hero-role,
   .site-shell[data-pinned] .hero .scene-frame:not([data-interactive]) .hero-role {
     animation-play-state: paused;
   }

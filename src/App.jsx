@@ -226,14 +226,15 @@ export default function App() {
   const page = Object.hasOwn(chapters, requested) ? requested : 'home'
   const reduced = useReducedMotion()
   const tall = useTallViewport()
-  const [motionAvailable, setMotionAvailable] = useState(false)
-  const pinned = page === 'home' && tall && motionAvailable && !reduced
+  const [fieldStatus, setFieldStatus] = useState('loading')
+  const loading = fieldStatus === 'loading' && !reduced
+  const pinned = page === 'home' && tall && fieldStatus === 'ready' && !reduced
   const { active, state } = useJourney(page, pinned, sceneIds)
   useInitialPosition(page)
 
   return (
-    <div className="site-shell" id="top" data-pinned={pinned || undefined}>
-      <FlightField reduced={reduced} journey={state} onAvailability={setMotionAvailable} />
+    <div className="site-shell" id="top" data-pinned={pinned || undefined} data-particles-loading={loading || undefined}>
+      <FlightField reduced={reduced} journey={state} onStatus={setFieldStatus} />
       <LightCursor enabled={!reduced} />
       <a className="skip-link" href="#main">Skip to content</a>
       <Header active={active} page={page} />
