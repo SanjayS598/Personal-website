@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value))
+const snapThreshold = .38
+const wheelIdle = 180
 
 function smooth(start, end, value) {
   const t = clamp((value - start) / (end - start), 0, 1)
@@ -86,10 +88,13 @@ export function useJourney(page, pinned, sceneIds) {
     const anchored = sceneIndex()
     let camera = resumeAt.current ?? Math.max(0, anchored)
     resumeAt.current = null
+    let stop = camera
     let target = camera
     let frame = 0
     let previous = 0
     let focused = -1
+    let gesture = null
+    let wheelTimer = 0
     let touch = null
     window.scrollTo({ top: 0, behavior: 'instant' })
 
@@ -121,7 +126,8 @@ export function useJourney(page, pinned, sceneIds) {
     function animateTravel(now) {
       frame = 0
       const elapsed = previous ? Math.min(.046, (now - previous) / 1000) : 1 / 60
-      camera += (target - camera) * (1 - Math.exp(-elapsed * 5.9))
+      const speed = target === stop ? 9 : 12
+      camera += (target - camera) * (1 - Math.exp(-elapsed * speed))
       if (Math.abs(target - camera) < .0015) camera = target
       render()
       previous = camera === target ? 0 : now
@@ -133,38 +139,84 @@ export function useJourney(page, pinned, sceneIds) {
       if (!frame && target !== camera) frame = requestAnimationFrame(animateTravel)
     }
 
+    function snapTo(index) {
+      stop = clamp(index, 0, limit)
+      if (gesture) gesture.committed = true
+      travel(stop)
+    }
+
+    function finishGesture(source) {
+      if (gesture?.source !== source) return
+      gesture = null
+      travel(stop)
+    }
+
+    function drag(source, distance) {
+      if (gesture?.source !== source) {
+        // Let a committed frame come into view before another gesture can leave it.
+        const stillArriving = target === stop && Math.abs(camera - stop) > .12
+        gesture = { source, distance: 0, committed: stillArriving }
+      }
+      if (gesture.committed) return
+      // The rest of this gesture, including trackpad momentum, belongs to the same stop.
+      gesture.distance = clamp(gesture.distance + distance, -stop, limit - stop)
+      if (Math.abs(gesture.distance) >= snapThreshold) snapTo(stop + Math.sign(gesture.distance))
+      else travel(stop + gesture.distance)
+    }
+
     function wheel(event) {
-      if (event.ctrlKey || event.shiftKey || Math.abs(event.deltaX) > Math.abs(event.deltaY) || hasScrollContainer(event.target, event.deltaY)) return
       const scale = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? innerHeight : 1
-      travel(target + clamp(event.deltaY * scale, -innerHeight * 1.35, innerHeight * 1.35) / (innerHeight * .86))
+      const { deltaX, deltaY } = event
+      if (event.ctrlKey || event.shiftKey || !deltaY || Math.abs(deltaX) > Math.abs(deltaY) || hasScrollContainer(event.target, deltaY)) return
+      drag('wheel', deltaY * scale / (innerHeight * .66))
+      window.clearTimeout(wheelTimer)
+      wheelTimer = window.setTimeout(() => finishGesture('wheel'), wheelIdle)
     }
 
     function onTouchStart(event) {
-      touch = event.touches.length === 1 ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : null
+      finishTouch()
+      if (event.touches.length === 1) {
+        touch = { x: event.touches[0].clientX, y: event.touches[0].clientY, dragging: false }
+      }
     }
 
     function onTouchMove(event) {
-      if (event.touches.length !== 1) touch = null
       if (!touch) return
+      if (event.touches.length !== 1) {
+        finishTouch()
+        return
+      }
       const finger = event.touches[0]
       const dx = touch.x - finger.clientX
       const dy = touch.y - finger.clientY
-      touch = { x: finger.clientX, y: finger.clientY }
-      if (Math.abs(dy) > Math.abs(dx) && !hasScrollContainer(event.target, dy)) {
-        travel(target + dy / (innerHeight * .59))
+      if (!touch.dragging) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) < 7) return
+        if (Math.abs(dx) >= Math.abs(dy) || hasScrollContainer(event.target, dy)) {
+          finishTouch()
+          return
+        }
+        touch.dragging = true
       }
+      touch.y = finger.clientY
+      if (event.cancelable) event.preventDefault()
+      drag('touch', dy / (innerHeight * .55))
+    }
+
+    function finishTouch() {
+      touch = null
+      finishGesture('touch')
     }
 
     function key(event) {
       if (event.altKey || event.ctrlKey || event.metaKey || event.target?.closest?.('input, textarea, select, [contenteditable]')) return
       if (event.key === ' ' && event.target?.closest?.('button, a[href]')) return
-      const steps = { ArrowDown: .35, ArrowUp: -.35, PageDown: 1, PageUp: -1, ' ': event.shiftKey ? -1 : 1 }
+      const steps = { ArrowDown: 1, ArrowUp: -1, PageDown: 1, PageUp: -1, ' ': event.shiftKey ? -1 : 1 }
       if (event.key === 'Home' || event.key === 'End') {
         event.preventDefault()
-        travel(event.key === 'Home' ? 0 : limit)
-      } else if (Object.hasOwn(steps, event.key)) {
+        snapTo(event.key === 'Home' ? 0 : limit)
+      } else if (Object.hasOwn(steps, event.key) && !hasScrollContainer(event.target, steps[event.key])) {
         event.preventDefault()
-        travel(target + steps[event.key])
+        if (!event.repeat) snapTo(stop + steps[event.key])
       }
     }
 
@@ -174,17 +226,19 @@ export function useJourney(page, pinned, sceneIds) {
       if (index < 0 || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
       event.preventDefault()
       if (location.hash !== link.hash) history.pushState(null, '', link.hash)
-      travel(index)
+      snapTo(index)
     }
 
     function followHistory() {
       const index = sceneIndex()
-      if (index >= 0 || !location.hash) travel(Math.max(0, index))
+      if (index >= 0 || !location.hash) snapTo(Math.max(0, index))
     }
 
     window.addEventListener('wheel', wheel, { passive: true })
     window.addEventListener('touchstart', onTouchStart, { passive: true })
-    window.addEventListener('touchmove', onTouchMove, { passive: true })
+    window.addEventListener('touchmove', onTouchMove, { passive: false })
+    window.addEventListener('touchend', finishTouch)
+    window.addEventListener('touchcancel', finishTouch)
     window.addEventListener('keydown', key)
     window.addEventListener('popstate', followHistory)
     window.addEventListener('hashchange', followHistory)
@@ -192,14 +246,17 @@ export function useJourney(page, pinned, sceneIds) {
     render()
 
     return () => {
-      resumeAt.current = Math.round(camera)
+      resumeAt.current = stop
       window.removeEventListener('wheel', wheel)
       window.removeEventListener('touchstart', onTouchStart)
       window.removeEventListener('touchmove', onTouchMove)
+      window.removeEventListener('touchend', finishTouch)
+      window.removeEventListener('touchcancel', finishTouch)
       window.removeEventListener('keydown', key)
       window.removeEventListener('popstate', followHistory)
       window.removeEventListener('hashchange', followHistory)
       document.removeEventListener('click', navigate)
+      window.clearTimeout(wheelTimer)
       cancelAnimationFrame(frame)
       panels.forEach((panel) => {
         panel.inert = false
