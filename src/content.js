@@ -5,7 +5,7 @@ export const profile = {
   linkedin: 'https://www.linkedin.com/in/sanjay598/',
   roles: ['AI Engineer', 'Virginia Tech Computer Science Alumni'],
   biography: [
-    'I’m from Dayton, Ohio, and graduated from Virginia Tech with a B.S. in computer science and economics. I co-founded Clonin, where I lead the development of real-time AI agents that can participate in meetings on someone’s behalf.',
+    'I’m from Dayton, Ohio, and graduated from Virginia Tech with a B.S. in computer science and economics (GPA 4.0). I co-founded Clonin, where I lead the development of real-time AI agents that can participate in meetings on someone’s behalf.',
     'During two internships at Lockheed Martin, I built AI tools that helped engineering teams work with their code, documents, and data. At Virginia Tech’s Hume Center and the Air Force Research Laboratory, I built simulations to study autonomous systems and test ideas in virtual environments.',
     'My side projects include a computer vision system for tennis line calls, an on-device messaging agent, and an AI tool that helps instructors understand classroom discussions.',
   ],
